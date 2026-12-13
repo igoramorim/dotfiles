@@ -9,10 +9,10 @@ vim.filetype.add({ extension = { vert = "glsl" } })
 -- options - see `:help vim.opt`
 
 -- make line numbers default
-vim.opt.number = true
+vim.opt.number = false
 
 -- you can also add relative line numbers, to help with jumping.
-vim.opt.relativenumber = true
+vim.opt.relativenumber = false
 
 -- enable mouse mode, can be useful for resizing splits for example!
 vim.opt.mouse = "a"
@@ -70,8 +70,10 @@ vim.opt.expandtab = false
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
 
 -- diagnostic
-vim.keymap.set("n", "[e", vim.diagnostic.goto_prev, { desc = "go to previous error message" })
-vim.keymap.set("n", "]e", vim.diagnostic.goto_next, { desc = "go to next error message" })
+vim.keymap.set("n", "[e", function() vim.diagnostic.jump({ count = -1, float = true }) end,
+	{ desc = "go to previous error message" })
+vim.keymap.set("n", "]e", function() vim.diagnostic.jump({ count = 1, float = true }) end,
+	{ desc = "go to next error message" })
 vim.keymap.set("n", "<leader>e", vim.diagnostic.open_float, { desc = "show diagnostic error messages" })
 vim.keymap.set("n", "<leader>q", vim.diagnostic.setloclist, { desc = "open diagnostic quickfix list" })
 
@@ -135,171 +137,52 @@ if not vim.loop.fs_stat(lazypath) then
 end ---@diagnostic disable-next-line: undefined-field
 vim.opt.rtp:prepend(lazypath)
 
+vim.api.nvim_create_autocmd("LspAttach", {
+	group = vim.api.nvim_create_augroup("kickstart-lsp-attach", { clear = true }),
+	callback = function(event)
+		local opts = { buffer = event.buf }
+		vim.keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
+		vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
+		vim.keymap.set("n", "gr", vim.lsp.buf.references, opts)
+		vim.keymap.set("n", "gi", vim.lsp.buf.implementation, opts)
+		vim.keymap.set("n", "ss", vim.lsp.buf.document_symbol, opts)
+		vim.keymap.set("n", "sp", vim.lsp.buf.workspace_symbol, opts)
+		vim.keymap.set("n", "rn", vim.lsp.buf.rename, opts)
+		vim.keymap.set("n", "ef", vim.lsp.buf.code_action, opts)
+		vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
+	end,
+})
+vim.lsp.config("gopls", {
+	cmd = { "gopls" },
+	filetypes = { "go", "gomod", "gowork" },
+	root_markers = { "go.mod", ".git" },
+})
+vim.lsp.config("zls", {
+	cmd = { "zls" },
+	filetypes = { "zig" },
+	root_markers = { "build.zig", ".git" },
+})
+vim.lsp.config("clangd", {
+	cmd = { "clangd" },
+	filetypes = { "c", "cpp" },
+	root_markers = { "compile_commands.json", "compile_flags.txt", ".git" },
+})
+vim.lsp.config("lua_ls", {
+	cmd = { "lua-language-server" },
+	filetypes = { "lua" },
+	root_markers = { ".git", "init.lua" },
+	settings = {
+		Lua = { diagnostics = { globals = { "vim" } } },
+	},
+})
+vim.lsp.enable({ 'gopls', 'zls', 'clangd', 'lua_ls' })
+
 require("lazy").setup({
-	"tpope/vim-sleuth", -- detect tabstop and shiftwidth automatically
+	-- "tpope/vim-sleuth", -- detect tabstop and shiftwidth automatically
 
 	"tpope/vim-fugitive", -- git
 
-	{ -- fuzzy finder - see `:help telescope` and `:help telescope.setup()`
-		"nvim-telescope/telescope.nvim",
-		event = "VimEnter",
-		branch = "0.1.x",
-		dependencies = {
-			"nvim-lua/plenary.nvim",
-			{
-				"nvim-telescope/telescope-fzf-native.nvim",
-				build = "make",
-				cond = function()
-					return vim.fn.executable("make") == 1
-				end,
-			},
-			{ "nvim-telescope/telescope-ui-select.nvim" },
-			{ "nvim-tree/nvim-web-devicons", enabled = vim.g.have_nerd_font },
-		},
-		config = function()
-			require("telescope").setup({
-				extensions = {
-					["ui-select"] = {
-						require("telescope.themes").get_dropdown(),
-					},
-				},
-			})
-
-			-- enable Telescope extensions if they are installed
-			pcall(require("telescope").load_extension, "fzf")
-			pcall(require("telescope").load_extension, "ui-select")
-
-			-- eee `:help telescope.builtin`
-			local builtin = require("telescope.builtin")
-			vim.keymap.set("n", "<leader>sh", builtin.help_tags, { desc = "search help" })
-			vim.keymap.set("n", "<leader>sk", builtin.keymaps, { desc = "search keymaps" })
-			vim.keymap.set("n", "<leader>sf", builtin.find_files, { desc = "search files" })
-			vim.keymap.set("n", "<leader>st", builtin.builtin, { desc = "search select telescope" })
-			vim.keymap.set("n", "<leader>sw", builtin.grep_string, { desc = "search current word" })
-			vim.keymap.set("n", "<leader>sg", builtin.live_grep, { desc = "search by grep" })
-			vim.keymap.set("n", "<leader>se", builtin.diagnostics, { desc = "search errors" })
-			vim.keymap.set("n", "<leader>s.", builtin.oldfiles, { desc = 'search recent files ("." for repeat)' })
-			vim.keymap.set("n", "<leader>sb", builtin.buffers, { desc = "search existing buffers" })
-			vim.keymap.set("n", "<leader>sc", builtin.colorscheme, { desc = "search colorschemes" })
-
-			vim.keymap.set("n", "<leader>/", function()
-				builtin.current_buffer_fuzzy_find(require("telescope.themes").get_dropdown({
-					winblend = 10,
-					previewer = false,
-				}))
-			end, { desc = "[/] fuzzily search in current buffer" })
-
-			vim.keymap.set("n", "<leader>s/", function()
-				builtin.live_grep({
-					grep_open_files = true,
-					prompt_title = "Live Grep in Open Files",
-				})
-			end, { desc = "search [/] in open files" })
-
-			-- shortcut for searching your Neovim configuration files
-			vim.keymap.set("n", "<leader>sn", function()
-				builtin.find_files({ cwd = vim.fn.stdpath("config") })
-			end, { desc = "search neovim files" })
-
-			vim.keymap.set("n", "<leader>sm", builtin.marks, { desc = "search marks" })
-		end,
-	},
-	{ -- lsp
-		"neovim/nvim-lspconfig",
-		dependencies = {
-			{ "williamboman/mason.nvim", config = true }, -- NOTE: must be loaded before dependants
-			"williamboman/mason-lspconfig.nvim",
-			"WhoIsSethDaniel/mason-tool-installer.nvim",
-
-			{ "j-hui/fidget.nvim", opts = {} },
-			{ "folke/neodev.nvim", opts = {} },
-		},
-		config = function()
-			vim.api.nvim_create_autocmd("LspAttach", {
-				group = vim.api.nvim_create_augroup("kickstart-lsp-attach", { clear = true }),
-				callback = function(event)
-					local map = function(keys, func, desc)
-						vim.keymap.set("n", keys, func, { buffer = event.buf, desc = "LSP: " .. desc })
-					end
-
-					map("gd", require("telescope.builtin").lsp_definitions, "goto definition")
-					map("gr", require("telescope.builtin").lsp_references, "goto deferences")
-					map("gi", require("telescope.builtin").lsp_implementations, "goto implementation")
-					map("<leader>D", require("telescope.builtin").lsp_type_definitions, "type definition")
-					map("<leader>ss", require("telescope.builtin").lsp_document_symbols, "search symbols")
-					map(
-						"<leader>sp",
-						require("telescope.builtin").lsp_dynamic_workspace_symbols,
-						"search project symbols"
-					)
-					map("<leader>rn", vim.lsp.buf.rename, "rename")
-					map("<leader>ef", vim.lsp.buf.code_action, "error fix")
-					map("K", vim.lsp.buf.hover, "hover documentation")
-					map("gD", vim.lsp.buf.declaration, "goto declaration")
-
-					local client = vim.lsp.get_client_by_id(event.data.client_id)
-					if client and client.server_capabilities.documentHighlightProvider then
-						local highlight_augroup =
-							vim.api.nvim_create_augroup("kickstart-lsp-highlight", { clear = false })
-						vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
-							buffer = event.buf,
-							group = highlight_augroup,
-							callback = vim.lsp.buf.document_highlight,
-						})
-
-						vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
-							buffer = event.buf,
-							group = highlight_augroup,
-							callback = vim.lsp.buf.clear_references,
-						})
-
-						vim.api.nvim_create_autocmd("LspDetach", {
-							group = vim.api.nvim_create_augroup("kickstart-lsp-detach", { clear = true }),
-							callback = function(event2)
-								vim.lsp.buf.clear_references()
-								vim.api.nvim_clear_autocmds({ group = "kickstart-lsp-highlight", buffer = event2.buf })
-							end,
-						})
-					end
-				end,
-			})
-
-			local capabilities = vim.lsp.protocol.make_client_capabilities()
-			capabilities = vim.tbl_deep_extend("force", capabilities, require("cmp_nvim_lsp").default_capabilities())
-
-			local servers = {
-				gopls = {},
-				zls = {},
-				lua_ls = {
-					settings = {
-						Lua = {
-							completion = {
-								callSnippet = "Replace",
-							},
-						},
-					},
-				},
-			}
-
-			require("mason").setup()
-			local ensure_installed = vim.tbl_keys(servers or {})
-			vim.list_extend(ensure_installed, {
-				"stylua", -- used to format Lua code
-			})
-			require("mason-tool-installer").setup({ ensure_installed = ensure_installed })
-
-			require("mason-lspconfig").setup({
-				handlers = {
-					function(server_name)
-						local server = servers[server_name] or {}
-						server.capabilities = vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
-						require("lspconfig")[server_name].setup(server)
-					end,
-				},
-			})
-		end,
-	},
-	{ -- autoformat
+	{                  -- autoformat
 		"stevearc/conform.nvim",
 		lazy = false,
 		keys = {
@@ -315,7 +198,7 @@ require("lazy").setup({
 		opts = {
 			notify_on_error = false,
 			format_on_save = function(bufnr)
-				local disable_filetypes = { c = true, cpp = true }
+				local disable_filetypes = { c = false, cpp = false }
 				return {
 					timeout_ms = 500,
 					lsp_fallback = not disable_filetypes[vim.bo[bufnr].filetype],
@@ -404,12 +287,23 @@ require("lazy").setup({
 		"nvim-treesitter/nvim-treesitter",
 		build = ":TSUpdate",
 		opts = {
-			ensure_installed = { "bash", "c", "diff", "go", "html", "lua", "luadoc", "markdown", "vim", "vimdoc" },
-			auto_install = true,
-			highlight = {
-				enable = true,
+			ensure_installed = {
+				"bash",
+				"c",
+				"diff",
+				"go",
+				"zig",
+				"html",
+				"lua",
+				"luadoc",
+				"markdown",
+				"vim",
+				"vimdoc",
+				"odin",
 			},
-			indent = { enable = true, disable = { "ruby" } },
+			auto_install = true,
+			highlight = { enable = true },
+			indent = { enable = true },
 		},
 		config = function(_, opts)
 			require("nvim-treesitter.install").prefer_git = true
@@ -424,56 +318,13 @@ require("lazy").setup({
 		opts = {},
 		lazy = false,
 	},
-	{ -- easier jumping
-		"ggandor/leap.nvim",
-		config = function()
-			local leap = require("leap")
-			leap.create_default_mappings()
-		end,
-	},
-	{ -- colorscheme
-		"RostislavArts/naysayer.nvim",
+	{ -- colorschema
+		"aktersnurra/no-clown-fiesta.nvim",
 		priority = 1000,
 		lazy = false,
-		config = function()
-			-- vim.cmd.colorscheme("naysayer")
-		end,
-	},
-	{ -- colorscheme
-		"webhooked/kanso.nvim",
-		priority = 1000,
-		lazy = false,
-		config = function()
-			-- vim.cmd.colorscheme("naysayer")
-		end,
-	},
-	{ -- custom colorscheme
-		"zenbones-theme/zenbones.nvim",
-		dependencies = "rktjmp/lush.nvim",
-		priority = 1000,
-		lazy = false,
-		config = function()
-			-- vim.cmd.colorscheme("igorbones")
-		end,
-	},
-}, {
-	ui = {
-		icons = vim.g.have_nerd_font and {} or {
-			cmd = "⌘",
-			config = "🛠",
-			event = "📅",
-			ft = "📂",
-			init = "⚙",
-			keys = "🗝",
-			plugin = "🔌",
-			runtime = "💻",
-			require = "🌙",
-			source = "📄",
-			start = "🚀",
-			task = "📌",
-			lazy = "💤 ",
-		},
+		config = function() end,
 	},
 })
 
-vim.cmd.colorscheme("kanso-zen")
+vim.o.background = "dark"
+vim.cmd.colorscheme("no-clown-fiesta-dark")

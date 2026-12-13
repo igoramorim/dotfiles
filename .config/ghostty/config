@@ -1,5 +1,10 @@
-theme = zenwritten_dark
-# theme = jubi
+#theme = zenwritten_dark
+#theme = jubi
+#theme = AlienBlood
+#theme = Elemental
+#theme = SoftServer
+#theme = dayfox
+theme = zenbones_dark
 
 font-family = JetBrains Mono Medium
 font-size = 17
@@ -7,9 +12,11 @@ font-size = 17
 cursor-style = block
 shell-integration-features = no-cursor
 
-# custom-shader = ./shaders/spiral.glsl
-# custom-shader = ./shaders/stars.glsl
-# custom-shader = ./shaders/tunnel.glsl
+#custom-shader = ./shaders/spiral.glsl
+#custom-shader = ./shaders/stars.glsl
+#custom-shader = ./shaders/tunnel.glsl
+#custom-shader = ./shaders/retro-terminal.glsl
+#custom-shader = ./shaders/glitchy.glsl
 
 # keybind = ctrl+space+c=new_tab
 # keybind = ctrl+space+n=next_tab
